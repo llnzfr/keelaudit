@@ -1,0 +1,49 @@
+name: keelaudit
+description: Offline Dockerfile, Compose and .dockerignore audit with 22 rules, redacted findings, SARIF output and CI exit codes.
+inputs:
+  path:
+    description: File or directory to scan, relative to the workspace.
+    required: false
+    default: .
+  format:
+    description: Report format (sarif, json or text).
+    required: false
+    default: sarif
+  output:
+    description: Path for the report file.
+    required: false
+    default: keelaudit.sarif
+  fail-on:
+    description: Lowest severity that exits 1 (low, medium, high, critical or none).
+    required: false
+    default: high
+  exclude:
+    description: Extra newline-separated ignore globs.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: stable
+    - name: Build and scan
+      shell: bash
+      run: |
+        set -euo pipefail
+        (cd "${{ github.action_path }}" && go build -o "$RUNNER_TEMP/keelaudit-bin" .)
+        args=(scan "${{ inputs.path }}" --format "${{ inputs.format }}" --out "${{ inputs.output }}" --fail-on "${{ inputs.fail-on }}")
+        while IFS= read -r pattern; do
+          if [ -n "$pattern" ]; then
+            args+=(--exclude "$pattern")
+          fi
+        done <<< "${{ inputs.exclude }}"
+        "$RUNNER_TEMP/keelaudit-bin" "${args[@]}"
+    - name: Job summary
+      if: always()
+      shell: bash
+      run: |
+        if [ -f "${{ inputs.output }}" ] && [ "${{ inputs.format }}" = "text" ]; then
+          cat "${{ inputs.output }}" >> "$GITHUB_STEP_SUMMARY"
+        fi

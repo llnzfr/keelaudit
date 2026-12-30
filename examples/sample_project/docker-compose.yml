@@ -1,0 +1,15 @@
+services:
+  web:
+    image: nginx:latest
+    privileged: true
+    network_mode: host
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - DB_PASSWORD=plaintext
+      - SAFE_VALUE=${SAFE_VALUE}
+    cap_add:
+      - SYS_ADMIN
+  api:
+    image: ghcr.io/example/api:1.2.3
+    user: "1000:1000"

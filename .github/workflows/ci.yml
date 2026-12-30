@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Go ${{ matrix.go }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            go: "1.24.x"
+          - os: ubuntu-latest
+            go: stable
+          - os: windows-latest
+            go: stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
+        shell: bash
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
+      - name: Build
+        run: go build ./...
+      - name: CLI smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          go run . --version
+          set +e
+          go run . scan examples/sample_project --format json --out keelaudit-smoke.json
+          code=$?
+          set -e
+          test "$code" -eq 1
+          grep -q '"watermark": "llnzfr"' keelaudit-smoke.json
+          grep -q '"total": 19' keelaudit-smoke.json
+          grep -q '"critical": 4' keelaudit-smoke.json
+          if grep -q -E 'demo-secret-value|hunter2|plaintext' keelaudit-smoke.json; then
+            echo "secret value leaked in report" >&2
+            exit 1
+          fi
+          go run . scan examples/sample_project --format sarif --out keelaudit-smoke.sarif --fail-on none
+          test "$(go run . rules --json | grep -c '"id"')" -eq 22
+          rm -f keelaudit-smoke.json keelaudit-smoke.sarif

@@ -1,0 +1,10 @@
+/keelaudit
+/keelaudit.exe
+/keelaudit-bin
+*.test
+*.out
+coverage.txt
+keelaudit-smoke.json
+keelaudit-smoke.sarif
+keelaudit.json
+keelaudit.sarif
